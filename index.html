@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadence — JavaScript Music Player</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23121318'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23f59e6d'/%3E%3Cpath d='M27 23l15 9-15 9z' fill='%23121318'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Ambient dynamic background glow tinted by active track -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-noise"></div>
+  </div>
+
+  <!-- Hidden semantic HTML5 audio element -->
+  <audio id="audio" preload="metadata"></audio>
+
+  <main class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="10" x2="4" y2="14" />
+            <line x1="9" y1="6" x2="9" y2="18" />
+            <line x1="14" y1="9" x2="14" y2="15" />
+            <line x1="19" y1="4" x2="19" y2="20" />
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-name">Cadence</h1>
+          <p class="brand-sub">Studio Music Player</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="header-status">
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText">Ready to play</span>
+        </div>
+
+        <!-- Login / Account Trigger -->
+        <button type="button" class="auth-trigger" id="openAuthBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span>Sign In</span>
+        </button>
+
+        <div class="user-menu-wrap" id="userMenuWrap" hidden>
+          <button
+            type="button"
+            class="user-pill"
+            id="userMenuBtn"
+            aria-expanded="false"
+            aria-haspopup="menu"
+          >
+            <span class="user-avatar" id="userAvatar" aria-hidden="true">U</span>
+            <span class="user-name" id="userNameLabel">User</span>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          <div class="user-dropdown" id="userDropdown" role="menu" hidden>
+            <div class="user-dropdown-info">
+              <strong id="dropdownUserName">User</strong>
+              <span id="dropdownUserEmail">user@example.com</span>
+            </div>
+            <button type="button" class="dropdown-item" id="dropdownUploadBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Upload Real Song</span>
+            </button>
+            <button type="button" class="dropdown-item" id="dropdownSongKeyBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="7.5" cy="15.5" r="4.5" />
+                <path d="M10.7 12.3L21 2" />
+                <path d="M16 7l3 3" />
+              </svg>
+              <span>Add / Edit Song Key</span>
+            </button>
+            <button type="button" class="dropdown-item is-danger" id="logoutBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="player-layout" aria-label="Music player workspace">
+      <!-- Primary Now Playing Card -->
+      <article class="card now-playing" id="playerCard">
+        <div class="artwork-stage">
+          <div class="vinyl-disc" id="vinylDisc" aria-hidden="true">
+            <div class="vinyl-groove"></div>
+            <div class="vinyl-label"></div>
+          </div>
+          <div class="cover-frame">
+            <img
+              id="coverArt"
+              class="cover-art"
+              src="assets/covers/midnight-lofi.svg"
+              alt="Album cover for Midnight Lo-Fi"
+            />
+            <div class="cover-shine" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="track-header">
+          <div class="track-meta">
+            <div class="track-badges">
+              <span class="genre-pill" id="trackGenre">Lo-Fi Beats</span>
+              <button
+                type="button"
+                class="key-pill"
+                id="trackKeyBtn"
+                title="Add or edit this song's key"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+                <span id="trackKeyLabel">Key: F Major</span>
+              </button>
+              <kbd class="hotkey-pill" id="trackHotkeyPill" title="Quick-play shortcut" hidden>1</kbd>
+              <button
+                type="button"
+                class="delete-current-btn"
+                id="deleteCurrentBtn"
+                title="Delete this song permanently"
+                aria-label="Delete current song"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                  <path d="M10 11v6" />
+                  <path d="M14 11v6" />
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                </svg>
+                <span>Delete</span>
+              </button>
+            </div>
+            <h2 class="track-title" id="trackTitle">Midnight Lo-Fi</h2>
+            <p class="track-artist" id="trackArtist">Maya Vance</p>
+            <p class="track-uploader" id="trackUploader" hidden></p>
+          </div>
+          <div class="equalizer" id="mainEqualizer" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+
+        <!-- Seekable Progress Bar -->
+        <div class="progress-section">
+          <div class="progress-wrapper" id="progressWrapper">
+            <div class="seek-tooltip" id="seekTooltip" role="tooltip">0:00</div>
+            <input
+              type="range"
+              id="progressBar"
+              class="slider progress-slider"
+              min="0"
+              max="100"
+              step="0.1"
+              value="0"
+              aria-label="Seek audio position"
+            />
+          </div>
+          <div class="time-row">
+            <span id="currentTime" class="time-label">0:00</span>
+            <span id="totalDuration" class="time-label">0:00</span>
+          </div>
+        </div>
+
+        <!-- Audio Controls -->
+        <div class="transport-controls">
+          <button
+            type="button"
+            class="ctrl-btn icon-only"
+            id="shuffleBtn"
+            aria-label="Toggle shuffle"
+            aria-pressed="false"
+            title="Shuffle (S)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8" />
+              <line x1="4" y1="20" x2="21" y2="3" />
+              <polyline points="21 16 21 21 16 21" />
+              <line x1="15" y1="15" x2="21" y2="21" />
+              <line x1="4" y1="4" x2="9" y2="9" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="ctrl-btn"
+            id="prevBtn"
+            aria-label="Previous track"
+            title="Previous (P)"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 5h2.4v14H6V5zm3.6 7L20 5v14L9.6 12z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="ctrl-btn play-btn"
+            id="playPauseBtn"
+            aria-label="Play"
+            title="Play / Pause (Space)"
+          >
+            <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M7.5 5.2v13.6L19 12 7.5 5.2z" />
+            </svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6.5 5h4v14h-4V5zm7 0h4v14h-4V5z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="ctrl-btn"
+            id="nextBtn"
+            aria-label="Next track"
+            title="Next (N)"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M15.6 5H18v14h-2.4V5zM4 5l10.4 7L4 19V5z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="ctrl-btn icon-only"
+            id="repeatBtn"
+            aria-label="Repeat mode: Off"
+            data-mode="off"
+            title="Repeat mode (R)"
+          >
+            <svg class="icon-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 1 21 5 17 9" />
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <polyline points="7 23 3 19 7 15" />
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+            <span class="repeat-badge" aria-hidden="true">1</span>
+          </button>
+        </div>
+
+        <!-- Volume & Autoplay Bar -->
+        <div class="utility-bar">
+          <div class="volume-control">
+            <button
+              type="button"
+              class="mute-btn"
+              id="muteBtn"
+              aria-label="Mute volume"
+              title="Mute / Unmute (M)"
+            >
+              <svg class="vol-high" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <svg class="vol-low" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+              <svg class="vol-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            </button>
+            <input
+              type="range"
+              id="volumeSlider"
+              class="slider volume-slider"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.8"
+              aria-label="Volume level"
+            />
+            <span class="volume-value" id="volumeValue">80%</span>
+          </div>
+
+          <button
+            type="button"
+            class="autoplay-toggle"
+            id="autoplayBtn"
+            role="switch"
+            aria-checked="true"
+            title="Automatically play next track"
+          >
+            <span class="toggle-track" aria-hidden="true">
+              <span class="toggle-thumb"></span>
+            </span>
+            <span class="toggle-label">Autoplay</span>
+          </button>
+        </div>
+
+        <p class="shortcuts-hint">
+          <kbd>Space</kbd> Play/Pause
+          <kbd>←</kbd><kbd>→</kbd> Seek
+          <kbd>N</kbd>/<kbd>P</kbd> Skip
+          <kbd>M</kbd> Mute
+        </p>
+      </article>
+
+      <!-- Bonus Playlist Panel -->
+      <aside class="card playlist-panel" id="playlistPanel" aria-label="Playlist">
+        <div class="playlist-header">
+          <div>
+            <h2 class="playlist-title">Playlist</h2>
+            <p class="playlist-meta">
+              <span id="trackCount">4 tracks</span>
+              <span class="dot-sep" aria-hidden="true">•</span>
+              <span id="playlistTotalTime">0:00</span>
+            </p>
+          </div>
+
+          <div class="playlist-actions">
+            <button type="button" class="secondary-pill-btn" id="openSongKeyBtn" title="Assign a musical key or shortcut to a song">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="7.5" cy="15.5" r="4.5" />
+                <path d="M10.7 12.3L21 2" />
+                <path d="M16 7l3 3" />
+              </svg>
+              <span>Song Key</span>
+            </button>
+
+            <button type="button" class="upload-btn" id="uploadTrigger" title="Upload a real song with title, artist, cover art, and key">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Upload Song</span>
+            </button>
+          </div>
+          <input type="file" id="fileInput" accept="audio/*" hidden />
+        </div>
+
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Filter by title, artist, genre, or key..."
+            aria-label="Filter playlist"
+          />
+        </div>
+
+        <ul class="playlist-list" id="playlistList" role="listbox" aria-label="Songs"></ul>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <p>No tracks match your search.</p>
+          <button type="button" class="reset-search-btn" id="resetSearchBtn">Clear filter</button>
+        </div>
+
+        <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span>Drop audio files to add them</span>
+        </div>
+
+        <div class="playlist-footer">
+          <span id="playlistFooterHint">Saved songs stay permanently after reload</span>
+          <button type="button" class="restore-defaults-btn" id="restoreDefaultsBtn" hidden>Restore defaults</button>
+          <span class="autoplay-indicator" id="autoplayIndicator">Autoplay ON</span>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Login / Sign Up Modal -->
+  <div class="modal-backdrop" id="authModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="authModalTitle">Welcome back</h2>
+          <p class="modal-sub" id="authModalSub">Sign in to save your custom song keys and shortcuts.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="authModal" aria-label="Close sign in modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+        <button type="button" class="auth-tab is-active" id="loginTab" role="tab" aria-selected="true" aria-controls="loginForm">
+          Sign In
+        </button>
+        <button type="button" class="auth-tab" id="registerTab" role="tab" aria-selected="false" aria-controls="registerForm">
+          Create Account
+        </button>
+      </div>
+
+      <div class="form-alert" id="authError" role="alert" hidden></div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm" class="modal-form" novalidate>
+        <div class="field">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" name="email" autocomplete="email" placeholder="you@example.com" required />
+        </div>
+
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="loginPassword" name="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <button type="button" class="toggle-password" data-target="loginPassword" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="rememberMe" checked />
+          <span>Keep me signed in on this browser</span>
+        </label>
+
+        <button type="submit" class="primary-modal-btn">Sign In</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="modal-form" novalidate hidden>
+        <div class="field">
+          <label for="registerName">Full Name</label>
+          <input type="text" id="registerName" name="name" autocomplete="name" placeholder="Maya Vance" required />
+        </div>
+
+        <div class="field">
+          <label for="registerEmail">Email</label>
+          <input type="email" id="registerEmail" name="email" autocomplete="email" placeholder="you@example.com" required />
+        </div>
+
+        <div class="field">
+          <label for="registerPassword">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="registerPassword" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required />
+            <button type="button" class="toggle-password" data-target="registerPassword" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" class="primary-modal-btn">Create Account</button>
+      </form>
+
+      <p class="modal-note">
+        Client-side demo login stored locally in your browser via <code>localStorage</code>.
+      </p>
+    </div>
+  </div>
+
+  <!-- Add / Edit Song Key Modal -->
+  <div class="modal-backdrop" id="songKeyModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="songKeyModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="songKeyModalTitle">Add Song Key</h2>
+          <p class="modal-sub">Assign a musical key and optional quick-play hotkey to any track.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="songKeyModal" aria-label="Close song key modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="auth-gate-banner" id="songKeyAuthBanner" hidden>
+        <span>Sign in to save song keys to your account.</span>
+        <button type="button" class="inline-signin-btn" id="songKeySignInBtn">Sign In</button>
+      </div>
+
+      <div class="form-alert" id="songKeyError" role="alert" hidden></div>
+
+      <form id="songKeyForm" class="modal-form" novalidate>
+        <div class="field">
+          <label for="keyTrackSelect">Track</label>
+          <select id="keyTrackSelect" class="modal-select"></select>
+        </div>
+
+        <div class="field">
+          <label for="musicalKeySelect">Musical Key</label>
+          <select id="musicalKeySelect" class="modal-select">
+            <option value="">Not set</option>
+            <optgroup label="Major Keys">
+              <option value="C Major">C Major</option>
+              <option value="C# Major">C# / Db Major</option>
+              <option value="D Major">D Major</option>
+              <option value="Eb Major">Eb Major</option>
+              <option value="E Major">E Major</option>
+              <option value="F Major">F Major</option>
+              <option value="F# Major">F# / Gb Major</option>
+              <option value="G Major">G Major</option>
+              <option value="Ab Major">Ab Major</option>
+              <option value="A Major">A Major</option>
+              <option value="Bb Major">Bb Major</option>
+              <option value="B Major">B Major</option>
+            </optgroup>
+            <optgroup label="Minor Keys">
+              <option value="C Minor">C Minor</option>
+              <option value="C# Minor">C# Minor</option>
+              <option value="D Minor">D Minor</option>
+              <option value="Eb Minor">Eb / D# Minor</option>
+              <option value="E Minor">E Minor</option>
+              <option value="F Minor">F Minor</option>
+              <option value="F# Minor">F# Minor</option>
+              <option value="G Minor">G Minor</option>
+              <option value="G# Minor">G# / Ab Minor</option>
+              <option value="A Minor">A Minor</option>
+              <option value="Bb Minor">Bb Minor</option>
+              <option value="B Minor">B Minor</option>
+            </optgroup>
+            <option value="__custom__">Custom key...</option>
+          </select>
+        </div>
+
+        <div class="field" id="customKeyField" hidden>
+          <label for="customKeyInput">Custom Key</label>
+          <input type="text" id="customKeyInput" maxlength="20" placeholder="e.g. D Dorian or LOFI-01" />
+        </div>
+
+        <div class="field">
+          <label for="shortcutKeyInput">Quick-Play Hotkey <span class="label-optional">(optional)</span></label>
+          <input
+            type="text"
+            id="shortcutKeyInput"
+            maxlength="1"
+            placeholder="e.g. 1, 2, 3, Q"
+            autocomplete="off"
+          />
+          <p class="field-hint">Press this key anytime to jump to and play this track. Reserved: N, P, M, S, R.</p>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-modal-btn" id="clearSongKeyBtn">Clear Key</button>
+          <button type="submit" class="primary-modal-btn">Save Song Key</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Member Upload Real Song Modal -->
+  <div class="modal-backdrop" id="uploadSongModal" hidden>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="uploadSongModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="uploadSongModalTitle">Upload a Real Song</h2>
+          <p class="modal-sub">Add an MP3, WAV, OGG, M4A, or FLAC file with artwork and song details. Saved locally in IndexedDB so it stays after refresh.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="uploadSongModal" aria-label="Close upload song modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="auth-gate-banner" id="uploadAuthBanner" hidden>
+        <span>Sign in as a member to upload and save songs to your library.</span>
+        <button type="button" class="inline-signin-btn" id="uploadSignInBtn">Sign In</button>
+      </div>
+
+      <div class="form-alert" id="uploadError" role="alert" hidden></div>
+
+      <form id="uploadSongForm" class="modal-form" novalidate>
+        <!-- Audio Dropzone -->
+        <div class="upload-dropzone" id="uploadDropzone" role="button" tabindex="0" aria-label="Select or drop an audio file">
+          <input type="file" id="uploadAudioInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm" hidden />
+          <div class="dropzone-prompt" id="dropzonePrompt">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <p class="dropzone-title">Click to choose an audio file or drag &amp; drop it here</p>
+            <p class="dropzone-sub">MP3, WAV, OGG, M4A, FLAC, AAC · Max 50 MB</p>
+          </div>
+
+          <div class="selected-audio-card" id="selectedAudioCard" hidden>
+            <div class="selected-audio-info">
+              <strong id="selectedAudioName">song.mp3</strong>
+              <span id="selectedAudioMeta">0:00 · 0 MB</span>
+            </div>
+            <button type="button" class="change-file-btn" id="changeAudioBtn">Change</button>
+          </div>
+        </div>
+
+        <!-- Inline Preview Player -->
+        <div class="audio-preview-wrap" id="audioPreviewWrap" hidden>
+          <span class="preview-label">Preview</span>
+          <audio id="uploadAudioPreview" controls preload="metadata"></audio>
+        </div>
+
+        <!-- Song Metadata Fields -->
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="uploadTitleInput">Song Title *</label>
+            <input type="text" id="uploadTitleInput" maxlength="80" placeholder="e.g. Blinding Lights" required />
+          </div>
+
+          <div class="field">
+            <label for="uploadArtistInput">Artist Name *</label>
+            <input type="text" id="uploadArtistInput" maxlength="80" placeholder="e.g. The Weeknd" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="uploadGenreInput">Genre</label>
+            <input type="text" id="uploadGenreInput" list="genreSuggestions" maxlength="32" placeholder="e.g. Pop, Lo-Fi, Rock" />
+            <datalist id="genreSuggestions">
+              <option value="Pop"></option>
+              <option value="Lo-Fi Beats"></option>
+              <option value="Hip-Hop"></option>
+              <option value="Rock"></option>
+              <option value="Electronic"></option>
+              <option value="Retrowave"></option>
+              <option value="Indie"></option>
+              <option value="Acoustic"></option>
+              <option value="Jazz"></option>
+              <option value="Classical"></option>
+            </datalist>
+          </div>
+
+          <div class="field">
+            <label for="uploadSongKeySelect">Song Key <span class="label-optional">(optional)</span></label>
+            <select id="uploadSongKeySelect" class="modal-select">
+              <option value="">Not set</option>
+              <optgroup label="Major Keys">
+                <option value="C Major">C Major</option>
+                <option value="C# Major">C# / Db Major</option>
+                <option value="D Major">D Major</option>
+                <option value="Eb Major">Eb Major</option>
+                <option value="E Major">E Major</option>
+                <option value="F Major">F Major</option>
+                <option value="F# Major">F# / Gb Major</option>
+                <option value="G Major">G Major</option>
+                <option value="Ab Major">Ab Major</option>
+                <option value="A Major">A Major</option>
+                <option value="Bb Major">Bb Major</option>
+                <option value="B Major">B Major</option>
+              </optgroup>
+              <optgroup label="Minor Keys">
+                <option value="C Minor">C Minor</option>
+                <option value="C# Minor">C# Minor</option>
+                <option value="D Minor">D Minor</option>
+                <option value="Eb Minor">Eb / D# Minor</option>
+                <option value="E Minor">E Minor</option>
+                <option value="F Minor">F Minor</option>
+                <option value="F# Minor">F# Minor</option>
+                <option value="G Minor">G Minor</option>
+                <option value="G# Minor">G# / Ab Minor</option>
+                <option value="A Minor">A Minor</option>
+                <option value="Bb Minor">Bb Minor</option>
+                <option value="B Minor">B Minor</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+
+        <!-- Optional Cover Art Picker -->
+        <div class="cover-picker-row">
+          <div class="cover-preview-box">
+            <img id="uploadCoverPreview" src="assets/covers/default-upload.svg" alt="Cover preview" />
+          </div>
+          <div class="cover-picker-info">
+            <strong>Cover Artwork <span class="label-optional">(optional)</span></strong>
+            <p class="field-hint">Upload a square PNG, JPG, WebP, or SVG image.</p>
+            <div class="cover-picker-actions">
+              <button type="button" class="secondary-pill-btn" id="pickCoverBtn">Choose Image</button>
+              <button type="button" class="clear-cover-btn" id="clearCoverBtn" hidden>Remove</button>
+            </div>
+            <input type="file" id="uploadCoverInput" accept="image/*" hidden />
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="uploadAutoPlayCheck" checked />
+          <span>Play this song immediately after uploading</span>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-modal-btn" data-close-modal="uploadSongModal">Cancel</button>
+          <button type="submit" class="primary-modal-btn" id="uploadSubmitBtn">Upload &amp; Add to Playlist</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Song Modal -->
+  <div class="modal-backdrop" id="deleteConfirmModal" hidden>
+    <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="deleteModalTitle">Delete Song?</h2>
+          <p class="modal-sub" id="deleteModalSub">This song will be permanently removed from your playlist.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="deleteConfirmModal" aria-label="Close delete confirmation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="delete-preview-box">
+        <strong id="deleteSongTitle">Song Title</strong>
+        <span id="deleteSongMeta">Artist</span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-modal-btn" data-close-modal="deleteConfirmModal">Cancel</button>
+        <button type="button" class="danger-modal-btn" id="confirmDeleteBtn">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
